@@ -1,9 +1,9 @@
 # Progress
 
 ## Status
-Session 4 (SVI fit and static-arbitrage checks) is merged in PR #6. The SSVI
-surface fit is done on branch `feat/ssvi` (243 tests, ruff and mypy clean),
-not committed yet. Next: session 5.
+Sessions 4 (raw SVI, PR #6) and 4b (SSVI surface, PR #7) are merged
+(243 tests, ruff and mypy clean). Next: decide whether to improve the SSVI
+fit, then session 5.
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
@@ -11,7 +11,7 @@ not committed yet. Next: session 5.
 - [x] 2 Monte Carlo and binomial tree (+ American exercise)
 - [x] 3 Market data and raw IV surface
 - [x] 4 SVI fitting and arbitrage checks
-- [x] 4b SSVI surface fit (on branch `feat/ssvi`, not merged)
+- [x] 4b SSVI surface fit
 - [ ] 5 Plotly visuals and Streamlit app
 - [ ] 6 README, deploy, v1.0
 
@@ -147,6 +147,7 @@ not committed yet. Next: session 5.
   - `docs/theory.md`: SSVI section (parametrisation, link to raw SVI,
     proof that the power-law conditions imply the Gatheral-Jacquier
     conditions, fit, gradient).
+  - Merged in PR #7.
 
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
@@ -246,6 +247,24 @@ not committed yet. Next: session 5.
     is clipped to the feasible set before the starts are compared: on data
     outside the feasible set, SLSQP ended (status 8) with eta(1 + |rho|) up
     to 2.001, and the lowest objective was the most infeasible run.
+- After SSVI (chosen by the user, 2026-11-30): go to session 5 and take a
+  market-hours snapshot; SSVI improvements stay an open issue.
+- Session 5 design (chosen by the user, 2026-11-30):
+  - plotly is a core runtime dependency (`volkit.viz` is part of the
+    library); streamlit goes in an optional extra `app` (rejected: both as
+    extras, both core).
+  - Figures: smile per expiry (market IV with bid/ask IV, raw SVI and SSVI
+    overlaid), 3D SSVI surface and ATM term structure (theta raw and
+    isotonic), fit and arbitrage diagnostics (IV RMSE per expiry, min g,
+    calendar gaps), pricer comparison (BS vs MC with stderr bands vs tree;
+    tree error against n; American vs European put).
+  - App data: local snapshots from `data/raw/`, a built-in synthetic
+    SPX-like demo (used when no snapshot exists, e.g. when deployed), and an
+    optional live Yahoo fetch when the `data` extra is installed. Nothing
+    from Yahoo is committed (rejected: live fetch only, committing a
+    processed snapshot).
+  - Layout: one page, sidebar + tabs, `app/streamlit_app.py` (rejected:
+    multipage).
 
 ## Open issues
 - `app/` is not created yet; it is added with its first file in session 5.
@@ -293,7 +312,4 @@ not committed yet. Next: session 5.
   spread or vega weights are an option.
 
 ## Next steps
-1. Commit and merge `feat/ssvi`.
-2. Decide whether to improve the SSVI fit (see open issues) or move on.
-3. Take a market-hours snapshot and recheck the forwards and surface.
-4. Session 5: plotly figures and the Streamlit app.
+1. Session 5: plotly figures and the Streamlit app.
