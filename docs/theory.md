@@ -433,6 +433,108 @@ on two grids:
 A violation is $\min g < -10^{-10}$, or $\min_k (w_T - w_{T_\text{prev}}) <
 -10^{-10}$.
 
+## SSVI surface
+
+Raw SVI fits each expiry on its own, so nothing stops neighbouring slices
+from crossing (calendar arbitrage) or a wing from bending too fast
+(butterfly arbitrage). SSVI (surface SVI, Gatheral and Jacquier 2014) fits
+the whole surface at once, with conditions that rule out both.
+
+### Parametrisation
+
+Let $\theta_t = w(0, t)$ be the ATM total variance of expiry $t$. SSVI sets
+
+$$w(k, \theta_t) = \frac{\theta_t}{2}\left(1 + \rho\varphi(\theta_t) k +
+\sqrt{(\varphi(\theta_t) k + \rho)^2 + 1 - \rho^2}\right),$$
+
+with one global $\rho$ and a curvature function $\varphi$. At $k = 0$ the
+bracket is $1 + 1$, so $w(0, \theta) = \theta$. volkit uses the power law
+
+$$\varphi(\theta) = \frac{\eta}{\theta^\gamma (1 + \theta)^{1 - \gamma}}.$$
+
+For small $\theta$ (short expiries), $\varphi \approx \eta\theta^{-\gamma}$:
+curvature in $k$ blows up, which matches the steep short-dated skew of
+equity indices. The ATM skew is
+$\partial_k w(0, \theta) = \rho\theta\varphi(\theta)/2$.
+
+### Link to raw SVI
+
+Every SSVI slice is a raw SVI slice. Expanding the square root,
+
+$$a = \tfrac{\theta}{2}(1 - \rho^2), \quad b = \tfrac{\theta\varphi}{2},
+\quad \rho, \quad m = -\frac{\rho}{\varphi}, \quad
+\sigma = \frac{\sqrt{1 - \rho^2}}{\varphi}.$$
+
+So volkit returns the fitted SSVI surface as one raw SVI row per expiry
+and reuses the same $g(k)$ and calendar checks.
+
+### No-arbitrage conditions
+
+Gatheral and Jacquier prove:
+
+- **Calendar** (Theorem 4.1): no calendar arbitrage if and only if
+  $\partial_t\theta_t \ge 0$ and, for every $\theta > 0$,
+  $$0 \le \partial_\theta(\theta\varphi(\theta)) \le
+  \frac{1 + \sqrt{1 - \rho^2}}{\rho^2}\,\varphi(\theta).$$
+- **Butterfly** (Theorem 4.2): no butterfly arbitrage if, for every
+  $\theta > 0$,
+  $$\theta\varphi(\theta)(1 + |\rho|) < 4 \quad\text{and}\quad
+  \theta\varphi(\theta)^2(1 + |\rho|) \le 4.$$
+  This is sufficient but not necessary.
+
+For the power law, all of these hold when $\eta(1 + |\rho|) \le 2$ and
+$0 < \gamma \le \tfrac12$. With $x = \theta / (1 + \theta) \in (0, 1)$:
+
+- $\theta\varphi = \eta x^{1 - \gamma} < \eta$, so
+  $\theta\varphi(1 + |\rho|) < 2 < 4$.
+- $\theta\varphi^2 = \eta^2 x^{1 - 2\gamma}/(1 + \theta) \le \eta^2$ when
+  $\gamma \le \tfrac12$, so
+  $\theta\varphi^2(1 + |\rho|) \le \eta^2(1 + |\rho|) \le 4/(1 + |\rho|)
+  \le 4$.
+- $\partial_\theta(\theta\varphi) = \eta(1 - \gamma)\theta^{-\gamma}
+  (1 + \theta)^{\gamma - 2} \ge 0$, and dividing by $\varphi$ gives
+  $(1 - \gamma)/(1 + \theta) < 1 \le (1 + \sqrt{1 - \rho^2})/\rho^2$.
+
+For $\gamma > \tfrac12$, $\theta\varphi^2 \to \infty$ as $\theta \to 0$,
+so the butterfly condition must fail for short enough expiries. The
+remaining condition, $\theta_t$ non-decreasing, is imposed on the data
+before the fit (below).
+
+### Fit
+
+1. **ATM variance.** $\hat\theta_t$ is the raw SVI fit of each expiry at
+   $k = 0$. It uses every quote near the money, not just the one or two
+   strikes closest to $k = 0$.
+2. **Monotone $\theta$.** $\theta_t$ is the weighted isotonic regression of
+   $\hat\theta_t$ on $T$:
+   $$\min_{\theta_1 \le \dots \le \theta_n}
+   \sum_i n_i(\theta_i - \hat\theta_i)^2,$$
+   with $n_i$ the number of quotes. Pool-adjacent-violators solves it
+   exactly: any decreasing neighbours are replaced by their weighted mean.
+3. **Global parameters.** $(\rho, \eta, \gamma)$ minimise
+   $\sum_j (w(k_j, \theta_{t_j}) - w_j)^2$ over all quotes, under the bounds
+   $\rho \in [-0.999, 0.999]$, $\eta \ge 10^{-6}$,
+   $\gamma \in [0.01, 0.5]$ and the constraints $\eta(1 \pm \rho) \le 2$.
+   These two smooth constraints together are $\eta(1 + |\rho|) \le 2$.
+   SLSQP runs with analytic gradients from 15 starts (5 values of $\rho$
+   times 3 of $\gamma$), with $\eta_0 = 1/(1 + |\rho_0|)$. Each result is
+   clipped back into the feasible set, because SLSQP can stop slightly
+   outside it, and the best result is kept.
+
+The gradient uses $u = \varphi k + \rho$ and $s = \sqrt{u^2 + 1 - \rho^2}$:
+
+$$\partial_\rho w = \tfrac{\theta}{2}\varphi k\left(1 + \tfrac1s\right),
+\quad \partial_\varphi w = \tfrac{\theta}{2} k\left(\rho + \tfrac us\right),
+\quad \partial_\eta\varphi = \frac{\varphi}{\eta},
+\quad \partial_\gamma\varphi = \varphi\ln\frac{1 + \theta}{\theta}.$$
+
+### Trade-off
+
+SSVI has 3 parameters for the whole surface, plus the $\theta_t$, against
+5 per expiry for raw SVI. It is free of static arbitrage by construction,
+but it cannot follow each slice's skew and curvature as closely. The real
+SPX results in `docs/PROGRESS.md` show the size of that cost.
+
 ## References
 
 - F. Black and M. Scholes (1973). The Pricing of Options and Corporate
