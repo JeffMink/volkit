@@ -6,6 +6,7 @@ from volkit.surface.forward import (
     implied_forward,
     implied_forward_given_discount,
 )
+from volkit.surface.pipeline import SurfaceResult, fit_snapshot, quote_ivs
 from volkit.surface.raw import clean_quotes, raw_surface, time_to_expiry
 from volkit.surface.ssvi import (
     SSVIFit,
@@ -37,12 +38,14 @@ __all__ = [
     "SSVIParams",
     "SVIFit",
     "SVIParams",
+    "SurfaceResult",
     "Snapshot",
     "atm_theta",
     "butterfly_g",
     "check_arbitrage",
     "clean_quotes",
     "fit_forwards",
+    "fit_snapshot",
     "fit_ssvi",
     "fit_ssvi_surface",
     "fit_svi",
@@ -51,6 +54,7 @@ __all__ = [
     "implied_forward_given_discount",
     "load_snapshot",
     "params_from_row",
+    "quote_ivs",
     "raw_surface",
     "save_snapshot",
     "ssvi_phi",

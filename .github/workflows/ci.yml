@@ -17,7 +17,7 @@ jobs:
           enable-cache: true
 
       - name: Install Python and dependencies
-        run: uv sync --locked
+        run: uv sync --locked --extra app
 
       - name: Lint
         run: uv run ruff check .

@@ -12,12 +12,16 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.5",
     "pandas>=3.1.1",
+    "plotly>=7.2.0",
     "scipy>=1.18.1",
 ]
 
 [project.optional-dependencies]
 data = [
     "yfinance>=1.8.0",
+]
+app = [
+    "streamlit>=1.67.0",
 ]
 
 [build-system]
@@ -47,6 +51,11 @@ files = ["src"]
 [[tool.mypy.overrides]]
 # scipy ships no type information; skip type-checking its imports.
 module = ["scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# plotly ships no type information (no py.typed).
+module = ["plotly", "plotly.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

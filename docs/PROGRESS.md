@@ -1,9 +1,10 @@
 # Progress
 
 ## Status
-Sessions 4 (raw SVI, PR #6) and 4b (SSVI surface, PR #7) are merged
-(243 tests, ruff and mypy clean). Next: decide whether to improve the SSVI
-fit, then session 5.
+Sessions 0-4b are merged (SSVI in PR #7). Session 5 (plotly figures and
+Streamlit app) is done on branch `feat/viz-app` (263 tests, ruff and mypy
+clean), not committed yet. Live market-hours snapshot taken 2026-11-30
+11:13 ET; spot and parity forward agree to 0.08%.
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
@@ -12,7 +13,7 @@ fit, then session 5.
 - [x] 3 Market data and raw IV surface
 - [x] 4 SVI fitting and arbitrage checks
 - [x] 4b SSVI surface fit
-- [ ] 5 Plotly visuals and Streamlit app
+- [x] 5 Plotly visuals and Streamlit app (on branch, not merged)
 - [ ] 6 README, deploy, v1.0
 
 ## Done
@@ -149,6 +150,65 @@ fit, then session 5.
     conditions, fit, gradient).
   - Merged in PR #7.
 
+- Session 5 (viz and app, 2026-11-30):
+  - Dependencies: plotly 7.2.0 (core), streamlit 1.67.0 (extra `app`).
+    plotly has no type information: mypy skips its imports. CI installs the
+    `app` extra.
+  - `volkit.surface.pipeline`: `fit_snapshot(snap, roots)` returns
+    `SurfaceResult` (raw quotes with `iv_bid` / `iv_ask`, raw SVI and SSVI
+    fits with arbitrage-check columns, SSVI parameters); `quote_ivs` gives
+    the Black-76 IV of any price column.
+  - `volkit.surface.demo`: `synthetic_snapshot(seed, noise)`, an SPX-like
+    chain from known F, D (r = 4%, q = 1.3%), ATM vol
+    0.16 + 0.05 e^{-4T} and SSVI (rho -0.7, eta 1.1, gamma 0.4); BS mids
+    with 0.2% noise, spread 2% of mid (at least 0.10) on a 0.05 tick;
+    13 expiries, 1,560 quotes.
+  - `volkit.viz`: `smile_figure`, `surface_3d_figure` (each expiry drawn
+    only on its quoted k range), `term_structure_figure`,
+    `fit_quality_figure`, `arbitrage_figure`, `mc_convergence_figure`,
+    `tree_convergence_figure`, `american_european_figure`, `model_iv`.
+  - `app/streamlit_app.py`: sidebar source (local snapshot, synthetic demo,
+    live Yahoo fetch when yfinance is installed; `$VOLKIT_DATA_DIR`
+    overrides `data/raw/`); tabs Surface, Smiles, Fit & arbitrage, Pricers;
+    fits cached with `st.cache_data`.
+  - Tests (20): the demo chain has a call and put on every strike, ticks of
+    0.05 and a reproducible seed; noiseless demo mids invert to the model
+    smile within the tick bound 0.025 / vega; the pipeline recovers the
+    demo's F (rtol 5e-4), D (atol 3e-3), theta (rtol 1%), rho, eta, gamma
+    (within 0.02, 0.05, 0.02) and SSVI is arbitrage-free; bid <= mid <= ask
+    IVs; `quote_ivs` on mid reproduces `raw_surface`'s iv to 1e-10; every
+    figure plots the library's own numbers (model curves, MC price and
+    2 stderr, tree errors, BS and American values); Streamlit `AppTest`
+    runs the app on the demo without exceptions (8 charts).
+  - Demo pipeline run: F within 1.4e-4, rho -0.6998, eta 1.107,
+    gamma 0.398; fit about 3 s.
+  - Checked in the browser on the real snapshot: all tabs render; numbers
+    match session 4b (9,870 quotes, 48 expiries, median IV RMSE 0.53 SVI and
+    1.98 SSVI); BS reference 10.4506 for S = K = 100, T = 1, r = 5%,
+    sigma = 20%. Fixed while checking: the 3D surface showed extrapolated
+    wings (now masked to each quoted range), black reference lines were
+    invisible on the dark theme (now grey), and long metric values were cut
+    off.
+  - Second snapshot: fetched 2026-11-30 at 09:40 and 09:42 ET, but Yahoo
+    still served the 2026-11-27 (day after Thanksgiving, half-day) chain:
+    `spx_20261127_1338.csv`, spot 7297.49 stamped 13:38 ET, latest option
+    trade 13:18 ET. 22,590 quotes, 58 expiries; 8,562 quotes and 47 expiries
+    after cleaning. IV RMSE median 0.36 (raw SVI) against 2.33 (SSVI), max
+    0.85 against 4.10. SSVI rho -0.5957, eta 1.2534, gamma 0.5; both bounds
+    bind again. Raw SVI has 14 in-range calendar violations; SSVI none.
+  - Spot against parity forwards: a linear fit of ln F on T over expiries
+    with T < 0.1 gives r - q = 3.28% and F(T -> 0) = 7100.65 on 11-24
+    (spot gap -100.44 points, -1.395%), and r - q = 3.47% and
+    F(T -> 0) = 7320.38 on 11-27 (gap +22.89 points, +0.314%).
+  - Live snapshot: `spx_20261130_1113.csv`, fetched 11:27 ET on 2026-11-30,
+    as of 11:13 ET (latest option trade 11:13:05), spot 7338.72. 22,590
+    quotes, 58 expiries; 9,375 quotes and 49 expiries after cleaning.
+    Same fit: r - q = 4.02%, F(T -> 0) = 7333.04, gap -5.68 points
+    (-0.077%), so the earlier gaps came from stale data outside the
+    regular session. IV RMSE median 0.44 (raw SVI) against 2.57 (SSVI), max
+    1.29 against 4.87. SSVI rho -0.6139, eta 1.2392, gamma 0.5; both bounds
+    bind. Raw SVI has 17 in-range calendar violations; SSVI none.
+
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
 - mypy `strict = true` on `src/`.
@@ -267,7 +327,11 @@ fit, then session 5.
     multipage).
 
 ## Open issues
-- `app/` is not created yet; it is added with its first file in session 5.
+- `app/` is not type-checked (mypy runs on `src/` only).
+- The app refits a snapshot on first load (about 10 s for SPX); results are
+  cached per file for the session.
+- `.claude/launch.json` (browser preview config for the app) is local
+  tooling; decide whether to commit it.
 - CI uses `actions/checkout@v4` and `astral-sh/setup-uv@v6`; check for newer
   major versions.
 - Python installs done from inside the Claude desktop app land in the app's
@@ -280,11 +344,13 @@ fit, then session 5.
 
 - CRR error oscillates in n; Richardson extrapolation or averaging n and n+1
   would speed convergence if needed.
-- The first snapshot was taken with the market closed. Yahoo's spot
-  (7201.09) is about 1.3% above the one-week parity forward (about 7107),
-  which can't be explained by carry. The cause is unknown (stale spot or stale
-  option quotes); the surface uses only F, so it is unaffected. Take a
-  snapshot during market hours (09:30-16:00 ET) and compare.
+- Yahoo's spot and option quotes are only synchronous during the regular
+  session. F(T -> 0) - spot was -1.395% on 11-24 (fetched with the market
+  closed) and +0.314% on 11-27 (half day, spot stamped 20 minutes after the
+  last option trade), but -0.077% on the live 11-30 snapshot. At 09:40 ET
+  on 11-30 Yahoo was still serving Friday's chain; by 11:27 ET it was live
+  (about 15 minutes delayed). Fetch mid-session, and keep using the parity
+  forward rather than Yahoo's spot.
 - Free-fit rates still scatter (std 1.7%, max 11.9%); a robust fit or a
   smooth rate curve could tighten them.
 - The 2027-06-30 SPXW expiry has a lower minimum IV (11.8%) and a higher ATM
@@ -312,4 +378,5 @@ fit, then session 5.
   spread or vega weights are an option.
 
 ## Next steps
-1. Session 5: plotly figures and the Streamlit app.
+1. Commit and merge `feat/viz-app`.
+2. Session 6: README, deploy, v1.0.
