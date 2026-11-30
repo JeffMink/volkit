@@ -1,16 +1,17 @@
 # Progress
 
 ## Status
-Session 4 (SVI fit and static-arbitrage checks) is done on branch
-`feat/svi` (203 tests, ruff and mypy clean), not committed yet. Session 3
-was merged in PR #5.
+Session 4 (SVI fit and static-arbitrage checks) is merged in PR #6. The SSVI
+surface fit is done on branch `feat/ssvi` (243 tests, ruff and mypy clean),
+not committed yet. Next: session 5.
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
 - [x] 1 Black-Scholes, Greeks, IV solver
 - [x] 2 Monte Carlo and binomial tree (+ American exercise)
 - [x] 3 Market data and raw IV surface
-- [x] 4 SVI fitting and arbitrage checks (on branch, not merged)
+- [x] 4 SVI fitting and arbitrage checks
+- [x] 4b SSVI surface fit (on branch `feat/ssvi`, not merged)
 - [ ] 5 Plotly visuals and Streamlit app
 - [ ] 6 README, deploy, v1.0
 
@@ -110,6 +111,42 @@ was merged in PR #5.
     with rho of +0.2 to +0.6 (median IV RMSE 0.49). With m in
     [k_min, k_max], 45 of 48 sit at m = k_max, median rho -0.03.
   - `docs/theory.md`: SVI and static-arbitrage sections.
+  - Merged in PR #6.
+- Session 4b (SSVI, 2026-11-30):
+  - `volkit.surface.ssvi`: `SSVIParams(rho, eta, gamma)`, `ssvi_phi`
+    (power law), `ssvi_total_variance`, `ssvi_to_svi` (SSVI slice as raw
+    SVI parameters), `atm_theta` (theta_t = raw SVI w(0), weighted isotonic
+    regression on T), `fit_ssvi` (one global fit, returns `SSVIFit`) and
+    `fit_ssvi_surface` (rows in `fit_svi_surface` format plus `theta_raw`
+    and `theta`, so `check_arbitrage` works unchanged).
+  - Tests (40): w(0, theta) = theta; phi against its closed form for
+    gamma = 1/2; SSVI equals the raw SVI from `ssvi_to_svi` to 1e-13;
+    random parameters on the boundary eta(1 + |rho|) = 2 with increasing
+    theta pass `check_arbitrage` on both grids, and the Gatheral-Jacquier
+    inequalities hold on a theta grid from 1e-6 to 1e3; eta = 4,
+    rho = -0.9 gives g < -0.1; a decreasing theta is flagged as calendar
+    arbitrage; isotonic step keeps increasing theta and pools a violating
+    pair to its weighted mean; analytic gradient matches central
+    differences to 1e-6; exact recovery of 4 parameter sets to 1e-6
+    (rmse < 1e-9), including one with the constraint active; constraints
+    hold on data generated outside the feasible set; multi-start is never
+    worse than a single start; RMSE close to the noise level; end-to-end
+    fit on a synthetic SSVI surface through `fit_svi_surface`.
+  - Real snapshot (`spx_20261124_1654.csv`, 48 expiries, 9,870 quotes):
+    rho = -0.643, eta = 1.217, gamma = 0.5. Both the constraint
+    eta(1 + |rho|) <= 2 and the bound gamma <= 0.5 are active. SSVI fit
+    0.42 s (raw SVI 9.3 s in the same run). Isotonic step changed 4 theta
+    values: the 2027-03-19 AM/PM pair (0.01418 and 0.01393 to 0.01415) and
+    2027-06-17 / 2027-06-30 (0.02757 and 0.02675 to 0.02731).
+  - Raw SVI against SSVI on that snapshot: IV RMSE median 0.53 against 1.98
+    vol points, max 2.86 against 3.33; pooled RMSE in w 2.2e-3 against
+    6.6e-3. Arbitrage violations (wide grid / quoted range): butterfly
+    46 / 0 against 0 / 0, calendar 32 / 13 against 0 / 0. SSVI misses most
+    at the short end (3.0-3.3 vol points at 8-10 days) and on AM-settled
+    expiries up to 6 months out (2.1-3.0); beyond 9 months it is 0.75-1.67.
+  - `docs/theory.md`: SSVI section (parametrisation, link to raw SVI,
+    proof that the power-law conditions imply the Gatheral-Jacquier
+    conditions, fit, gradient).
 
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
@@ -183,6 +220,32 @@ was merged in PR #5.
   - Grid stage vectorised (batched KKT solves). The analytic SLSQP
     Jacobians took the real fit from 112 s to 24 s; batching alone gave
     80 s.
+- SVI vertex and calendar violations (chosen by the user, 2026-11-30): add
+  an SSVI surface fit (Gatheral-Jacquier 2014) next to raw SVI. Raw SVI stays
+  as the close per-slice fit; SSVI is the arbitrage-free surface. Accepting
+  raw SVI as it is, enforcing calendar in a sequential raw SVI fit, and
+  looser cleaning for far-OTM calls were rejected.
+- SSVI design (chosen by the user, 2026-11-30):
+  - Power-law phi(theta) = eta / (theta^gamma (1+theta)^(1-gamma)); free of
+    static arbitrage when eta(1+|rho|) <= 2 and gamma <= 1/2 (rejected:
+    Heston-like phi, too flat a short-dated skew for SPX; both).
+  - theta_t = raw SVI fit at k = 0, made non-decreasing with weighted
+    isotonic regression (rejected: market interpolation at k = 0, free
+    theta_t in a joint fit).
+  - Global fit of (rho, eta, gamma): total-variance SSE over all quotes,
+    equal weights; multi-start SLSQP; bounds rho in [-0.999, 0.999],
+    eta > 0, gamma in [0.01, 0.5]; constraints eta(1 +/- rho) <= 2
+    (rejected: differential evolution, reparametrised Nelder-Mead).
+  - New module `surface/ssvi.py`; `fit_ssvi_surface` returns per-expiry rows
+    in raw SVI form (same columns as `fit_svi_surface`, plus theta), so
+    `check_arbitrage` and plots are reused (rejected: own SSVIFit type).
+  - Defaults set while implementing (accepted by the user, 2026-11-30): isotonic
+    weights = quotes per expiry; 15 starts (rho in {-0.9, -0.45, 0, 0.45,
+    0.9} x gamma in {0.1, 0.3, 0.5}), eta_0 = 1 / (1 + |rho_0|); SLSQP
+    ftol 1e-12 (SSE in units of mean(w)^2), maxiter 500. Each SLSQP result
+    is clipped to the feasible set before the starts are compared: on data
+    outside the feasible set, SLSQP ended (status 8) with eta(1 + |rho|) up
+    to 2.001, and the lowest objective was the most infeasible run.
 
 ## Open issues
 - `app/` is not created yet; it is added with its first file in session 5.
@@ -210,14 +273,19 @@ was merged in PR #5.
 - Yahoo quotes have no timestamp of their own; `last_trade` ranges back to
   2023 for some contracts. No volume or open-interest filter yet.
 
-- SVI vertex: on SPX the fitted m sits at the highest quoted k for 45 of 48
-  expiries, so the right wing and rho are set by extrapolation. Options:
-  SSVI (fits ATM variance and skew, no vertex needed), adding far-OTM call
-  quotes with looser cleaning, or accepting it.
-- Calendar: 13 in-range violations on real data (up to -0.0019 in w), 4 of
-  them AM/PM pairs on the same date. They are reported, not fixed. Decide
-  whether to enforce calendar in the fit (penalty or sequential fit) or move
-  to SSVI.
+- SVI vertex: on SPX the fitted raw SVI m sits at the highest quoted k for
+  45 of 48 expiries, and raw SVI has 13 in-range calendar violations. SSVI
+  now gives an arbitrage-free surface, but raw SVI itself is unchanged.
+- SSVI is too stiff for SPX: both eta(1 + |rho|) <= 2 and gamma <= 0.5 bind,
+  and the IV RMSE median is 1.98 vol points against 0.53 for raw SVI,
+  worst at the short end. Options: (a) enforce the butterfly conditions
+  only on the observed theta range, which allows gamma > 0.5;
+  (b) eSSVI (rho depending on theta, Hendriks and Martini 2019); (c) use
+  SSVI as the starting point and calendar floor for raw SVI slices
+  (Gatheral and Jacquier, Section 5); (d) accept it.
+- AM-settled expiries fit worse under SSVI than the PM expiry on the same
+  date (e.g. 2027-01-15: 2.81 against 1.48 vol points); their theta may sit
+  out of line with their neighbours.
 - The min-variance constraint often binds on real data: one 37-day slice
   needed 60 SLSQP fallbacks (out of 225 grid candidates plus 82 Nelder-Mead
   steps). That is the slow path and most of the 24 s.
@@ -225,8 +293,7 @@ was merged in PR #5.
   spread or vega weights are an option.
 
 ## Next steps
-1. Commit and merge `feat/svi`.
-2. Decide how to handle the SVI vertex and calendar violations (see open
-   issues): keep raw SVI, or add SSVI.
+1. Commit and merge `feat/ssvi`.
+2. Decide whether to improve the SSVI fit (see open issues) or move on.
 3. Take a market-hours snapshot and recheck the forwards and surface.
 4. Session 5: plotly figures and the Streamlit app.
