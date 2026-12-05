@@ -7,7 +7,7 @@
 Option pricing and implied volatility surfaces in Python, from Black-Scholes
 to an arbitrage-free SSVI surface fitted to real S&P 500 index options.
 
-**Live demo:** [volkit on Streamlit Community Cloud](https://REPLACE-ME.streamlit.app)
+**Live demo:** [volkit on Streamlit Community Cloud](https://volkit-r7mi5yxahsqwsxtthgnltn.streamlit.app/)
 (runs on a synthetic SPX-like chain; see [Data](#data)).
 
 ![SSVI implied volatility surface fitted to SPX options](docs/img/surface_3d.png)

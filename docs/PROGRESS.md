@@ -1,10 +1,9 @@
 # Progress
 
 ## Status
-Sessions 0-5 are merged (session 5 in PR #8). Session 6 (README, deploy
-config, v1.0.0) is on branch `docs/readme-v1`, not committed yet. Still to do
-by the user: merge, deploy on Streamlit Community Cloud, put the app URL in
-the README, tag `v1.0.0`.
+Sessions 0-6 are merged (session 6 in PR #9). The app is live at
+https://volkit-r7mi5yxahsqwsxtthgnltn.streamlit.app/ (synthetic demo).
+Still to do by the user: tag `v1.0.0` and create the GitHub release.
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
@@ -14,7 +13,7 @@ the README, tag `v1.0.0`.
 - [x] 4 SVI fitting and arbitrage checks
 - [x] 4b SSVI surface fit
 - [x] 5 Plotly visuals and Streamlit app
-- [ ] 6 README, deploy, v1.0 (on branch; deploy and tag pending)
+- [x] 6 README, deploy, v1.0 (tag pending)
 
 ## Done
 - Session 0: GitHub repo `JeffMink/volkit`; uv library layout under
@@ -226,6 +225,12 @@ the README, tag `v1.0.0`.
     root imports volkit from `src/` and streamlit.
   - Version 1.0.0 in `pyproject.toml` (and `uv.lock`); `CHANGELOG.md`.
   - `.claude/launch.json` committed.
+  - Merged in PR #9. Deployed by the user on Streamlit Community Cloud:
+    https://volkit-r7mi5yxahsqwsxtthgnltn.streamlit.app/. The
+    `app/requirements.txt` install (`-e .[app]`) works there. Checked in the
+    browser: the synthetic demo loads (660 quotes, 13 expiries, SSVI
+    rho -0.700, eta 1.107, gamma 0.398) and the Pricers tab renders
+    (Black-Scholes 10.4506). README link updated.
 
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
@@ -409,15 +414,12 @@ the README, tag `v1.0.0`.
 - Equal weights in w let long expiries and wide-spread wings dominate;
   spread or vega weights are an option.
 
+- The deployed app's sidebar shows "Live fetch needs the data extra: `uv sync
+  --extra data`", which means nothing to a visitor; hide it when deployed.
 - README figures are static screenshots; regenerate them by hand if the
   figures or the snapshot change.
 
 ## Next steps
-1. Commit `docs/readme-v1`, open a PR, merge.
-2. Deploy on Streamlit Community Cloud: repo `JeffMink/volkit`, branch
-   `main`, entrypoint `app/streamlit_app.py`, Python 3.12. If the install
-   fails, switch `app/requirements.txt` to the git-tag pin.
-3. Replace `https://REPLACE-ME.streamlit.app` in the README with the app URL.
-4. Tag `v1.0.0` and create the GitHub release from `CHANGELOG.md`.
-5. After v1.0: SSVI improvements (eSSVI or SSVI as a calendar floor for raw
+1. Tag `v1.0.0` and create the GitHub release from `CHANGELOG.md`.
+2. After v1.0: SSVI improvements (eSSVI or SSVI as a calendar floor for raw
    SVI), CI action versions, mypy on `app/`.
