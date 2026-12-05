@@ -1,6 +1,6 @@
 [project]
 name = "volkit"
-version = "0.1.0"
+version = "1.0.0"
 description = "Option pricing and SVI implied volatility surfaces"
 readme = "README.md"
 license = "MIT"

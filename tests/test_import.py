@@ -8,7 +8,7 @@ import volkit
 
 
 def test_version_is_set() -> None:
-    assert volkit.__version__ == "0.1.0"
+    assert volkit.__version__ == "1.0.0"
 
 
 @pytest.mark.parametrize("name", ["pricing", "iv", "surface", "viz"])
