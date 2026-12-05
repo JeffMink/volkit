@@ -1,0 +1,3 @@
+# Streamlit Community Cloud reads this file before the root uv.lock because it
+# sits next to the entrypoint. It installs this checkout with the app extra.
+-e .[app]

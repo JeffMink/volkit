@@ -1,10 +1,10 @@
 # Progress
 
 ## Status
-Sessions 0-4b are merged (SSVI in PR #7). Session 5 (plotly figures and
-Streamlit app) is done on branch `feat/viz-app` (263 tests, ruff and mypy
-clean), not committed yet. Live market-hours snapshot taken 2026-11-30
-11:13 ET; spot and parity forward agree to 0.08%.
+Sessions 0-5 are merged (session 5 in PR #8). Session 6 (README, deploy
+config, v1.0.0) is on branch `docs/readme-v1`, not committed yet. Still to do
+by the user: merge, deploy on Streamlit Community Cloud, put the app URL in
+the README, tag `v1.0.0`.
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
@@ -13,8 +13,8 @@ clean), not committed yet. Live market-hours snapshot taken 2026-11-30
 - [x] 3 Market data and raw IV surface
 - [x] 4 SVI fitting and arbitrage checks
 - [x] 4b SSVI surface fit
-- [x] 5 Plotly visuals and Streamlit app (on branch, not merged)
-- [ ] 6 README, deploy, v1.0
+- [x] 5 Plotly visuals and Streamlit app
+- [ ] 6 README, deploy, v1.0 (on branch; deploy and tag pending)
 
 ## Done
 - Session 0: GitHub repo `JeffMink/volkit`; uv library layout under
@@ -208,6 +208,24 @@ clean), not committed yet. Live market-hours snapshot taken 2026-11-30
     regular session. IV RMSE median 0.44 (raw SVI) against 2.57 (SSVI), max
     1.29 against 4.87. SSVI rho -0.6139, eta 1.2392, gamma 0.5; both bounds
     bind. Raw SVI has 17 in-range calendar violations; SSVI none.
+  - Merged in PR #8.
+- Session 6 (README and v1.0, 2026-12-05):
+  - README rewritten: features, results table on the 2026-11-30 SPX
+    snapshot (recomputed this session: 9,375 quotes, 49 expiries; IV RMSE
+    median 0.44 raw SVI against 2.57 SSVI, max 1.29 against 4.87; calendar
+    violations on the quoted range 17 against 0; wide-grid butterfly /
+    calendar 45 / 30 against 0 / 0), validation summary, quickstart (run and
+    checked), app, data policy, layout, references.
+  - Figures in `docs/img/`: the library's plotly figures on that snapshot,
+    written to HTML and screenshotted with headless Edge at 1116 x 636 (the
+    browser pane only gives 800-pixel JPEGs). The 3D surface uses camera eye
+    (1.6, -1.6, 0.8) for the image only; the library default is unchanged.
+    Not regenerated automatically.
+  - `app/requirements.txt` (`-e .[app]`) for Streamlit Community Cloud.
+    Checked locally: a fresh Python 3.12 venv installed from it at the repo
+    root imports volkit from `src/` and streamlit.
+  - Version 1.0.0 in `pyproject.toml` (and `uv.lock`); `CHANGELOG.md`.
+  - `.claude/launch.json` committed.
 
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
@@ -325,13 +343,27 @@ clean), not committed yet. Live market-hours snapshot taken 2026-11-30
     processed snapshot).
   - Layout: one page, sidebar + tabs, `app/streamlit_app.py` (rejected:
     multipage).
+- Session 6 (chosen by the user, 2026-12-05):
+  - Deploy on Streamlit Community Cloud (rejected: Hugging Face Spaces, no
+    deploy).
+  - Cloud dependencies: `app/requirements.txt` with `-e .[app]`. Cloud reads
+    the entrypoint folder before the repo root, and a uv.lock before a
+    requirements.txt in the same folder; its docs don't say whether uv.lock
+    installs extras, and streamlit is an extra. Fallback if Cloud can't
+    install from the repo root: pin `volkit[app] @ git+...@v1.0.0`
+    (rejected for now: library frozen at the tag; relying on the root
+    uv.lock: streamlit may be missing).
+  - README figures are screenshots, no kaleido dependency (rejected: kaleido
+    export script, no images).
+  - README figures and numbers from the live 2026-11-30 SPX snapshot
+    (rejected: synthetic demo, both).
+  - v1.0: version 1.0.0 and CHANGELOG; commit `.claude/launch.json`. CI
+    action bumps and type-checking `app/` stay open issues.
 
 ## Open issues
 - `app/` is not type-checked (mypy runs on `src/` only).
 - The app refits a snapshot on first load (about 10 s for SPX); results are
   cached per file for the session.
-- `.claude/launch.json` (browser preview config for the app) is local
-  tooling; decide whether to commit it.
 - CI uses `actions/checkout@v4` and `astral-sh/setup-uv@v6`; check for newer
   major versions.
 - Python installs done from inside the Claude desktop app land in the app's
@@ -377,6 +409,15 @@ clean), not committed yet. Live market-hours snapshot taken 2026-11-30
 - Equal weights in w let long expiries and wide-spread wings dominate;
   spread or vega weights are an option.
 
+- README figures are static screenshots; regenerate them by hand if the
+  figures or the snapshot change.
+
 ## Next steps
-1. Commit and merge `feat/viz-app`.
-2. Session 6: README, deploy, v1.0.
+1. Commit `docs/readme-v1`, open a PR, merge.
+2. Deploy on Streamlit Community Cloud: repo `JeffMink/volkit`, branch
+   `main`, entrypoint `app/streamlit_app.py`, Python 3.12. If the install
+   fails, switch `app/requirements.txt` to the git-tag pin.
+3. Replace `https://REPLACE-ME.streamlit.app` in the README with the app URL.
+4. Tag `v1.0.0` and create the GitHub release from `CHANGELOG.md`.
+5. After v1.0: SSVI improvements (eSSVI or SSVI as a calendar floor for raw
+   SVI), CI action versions, mypy on `app/`.
