@@ -3,7 +3,7 @@
 ## Status
 Sessions 0-6 are merged (session 6 in PR #9). The app is live at
 https://volkit-r7mi5yxahsqwsxtthgnltn.streamlit.app/ (synthetic demo).
-Still to do by the user: tag `v1.0.0` and create the GitHub release.
+v1.0.0 is tagged and released on GitHub (2026-12-05).
 
 ## Checklist
 - [x] 0 Setup (repo, CI, CLAUDE.md)
@@ -13,7 +13,7 @@ Still to do by the user: tag `v1.0.0` and create the GitHub release.
 - [x] 4 SVI fitting and arbitrage checks
 - [x] 4b SSVI surface fit
 - [x] 5 Plotly visuals and Streamlit app
-- [x] 6 README, deploy, v1.0 (tag pending)
+- [x] 6 README, deploy, v1.0
 
 ## Done
 - Session 0: GitHub repo `JeffMink/volkit`; uv library layout under
@@ -231,6 +231,9 @@ Still to do by the user: tag `v1.0.0` and create the GitHub release.
     browser: the synthetic demo loads (660 quotes, 13 expiries, SSVI
     rho -0.700, eta 1.107, gamma 0.398) and the Pricers tab renders
     (Black-Scholes 10.4506). README link updated.
+  - Link commit pushed straight to `main` (no PR, chosen by the user);
+    tag `v1.0.0` on it; GitHub release "volkit 1.0.0" created by the user
+    from `CHANGELOG.md`.
 
 ## Decisions
 - Python 3.12 only (`requires-python = ">=3.12"`, CI on 3.12).
@@ -420,6 +423,5 @@ Still to do by the user: tag `v1.0.0` and create the GitHub release.
   figures or the snapshot change.
 
 ## Next steps
-1. Tag `v1.0.0` and create the GitHub release from `CHANGELOG.md`.
-2. After v1.0: SSVI improvements (eSSVI or SSVI as a calendar floor for raw
+1. After v1.0: SSVI improvements (eSSVI or SSVI as a calendar floor for raw
    SVI), CI action versions, mypy on `app/`.
